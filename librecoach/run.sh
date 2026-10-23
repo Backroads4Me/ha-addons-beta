@@ -23,7 +23,7 @@ run_orchestrator() {
 	DATA_DIR="/data"
 	STATE_FILE="$DATA_DIR/.librecoach-state.json"
 	NODERED_INSTALL_PENDING_FILE="$DATA_DIR/.librecoach-nodered-install-pending.json"
-	ADDON_VERSION=$(bashio::addon.version)
+	ADDON_VERSION=$(bashio::app.version)
 
 	# Wait for /data/options.json to exist before reading config.
 	# The Supervisor writes this before container start, so this should never wait —
@@ -447,11 +447,18 @@ run_orchestrator() {
 		return 1
 	}
 
-	# The Supervisor runs one job at a time per add-on and rejects a start or
-	# restart issued while another holds the lock, answering "Another job is
-	# running for job group app_<slug>". An add-on update still finishing in
-	# the background is the ordinary cause, so wait for the group to clear
-	# instead of aborting startup over work that is about to succeed.
+	# The Supervisor rejects a start or restart for two transient reasons, and
+	# both clear on their own:
+	#   - It runs one job at a time per add-on and rejects a request issued
+	#     while another holds the lock, answering "Another job is running for
+	#     job group app_<slug>". An add-on update still finishing in the
+	#     background is the ordinary cause.
+	#   - While its own boot or a backup restore is still in progress it
+	#     rejects start, restart, rebuild and update calls, answering
+	#     "Supervisor is not ready to perform this operation, please try again
+	#     later". A host reboot is the ordinary cause.
+	# Wait either one out instead of aborting startup over work that is about
+	# to succeed.
 	JOB_LOCK_RETRIES=30
 	JOB_LOCK_WAIT=5
 
@@ -461,6 +468,7 @@ run_orchestrator() {
 		local retries=$JOB_LOCK_RETRIES
 		local result
 		local error_msg
+		local wait_reason
 
 		while :; do
 			result=$(api_call POST "/addons/$slug/$action")
@@ -472,7 +480,12 @@ run_orchestrator() {
 			error_msg=$(echo "$result" | jq -r '.message // "Unknown error"')
 
 			case "$error_msg" in
-			*"Another job is running"*) ;;
+			*"Another job is running"*)
+				wait_reason="Supervisor is busy with $slug; waiting to $action it"
+				;;
+			*"Supervisor is not ready"*)
+				wait_reason="Supervisor is still starting; waiting to $action $slug"
+				;;
 			*)
 				bashio::log.error "   ❌ Failed to $action $slug. API Response: $error_msg"
 				return 1
@@ -490,7 +503,7 @@ run_orchestrator() {
 				return 1
 			fi
 
-			bashio::log.info "   Supervisor is busy with $slug; waiting to $action it"
+			bashio::log.info "   $wait_reason"
 			sleep $JOB_LOCK_WAIT
 			((retries--))
 		done
