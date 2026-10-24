@@ -4,6 +4,7 @@
 
 - The Location sensors recover on their own after Home Assistant restarts, instead of staying unavailable until the coach moves or the app restarts
 - The Location sensors keep their last known city, state, timezone and elevation while the location source is unavailable
+- The Hughes Shore Power Relay switch shows when the relay has been switched off on 50A Gen 2 Watchdogs. It does not show the relay open during the Watchdog's startup delay.
 
 ### 1.7.3 (Oct 8, 2026)
 

@@ -33,6 +33,7 @@ V2_SET_OPEN = 0x0B
 V2_NEUTRAL_DETECTION = 0x0D
 V2_RELAY_ON = 0x01
 V2_RELAY_OFF = 0x02
+V2_RELAY_OPEN_BIT = 0x10
 V2_NEUTRAL_ENABLE = 0x00
 V2_NEUTRAL_DISABLE = 0x01
 
@@ -418,13 +419,17 @@ class HughesHandler(BleDeviceHandler):
             "temperature": None,
             "boost_mode": None,
         })
-        # Byte 42 (block offset 33) is relay state only on 30A single-block
-        # frames: 0x00 = closed, 0x01/0x02 = open or tripped. On 50A dual-block
-        # frames it is a line marker (0 for L1, 1 for L2) that a WD_E5 capture
-        # showed fixed while the relay opened and closed, so 50A frames report
-        # no relay state.
+        # Block offset 33 carries relay state in both frame sizes. A 30A frame
+        # reports 0x00 when closed and 0x01 or 0x02 when open or tripped. A 50A
+        # frame ORs the line id (L1 0, L2 1) into the low bit, and a WD_E7 set
+        # bit 0x10 in the first frame after an 0x0B off command. The startup
+        # delay does not set it: a WD_E5 read 0x00/0x01 throughout its delay
+        # with the relay open. On 50A a clear bit means no commanded open, not
+        # a confirmed closed contactor.
         if payload_length == 34:
             state["relay_status"] = raw[42] == 0
+        else:
+            state["relay_status"] = raw[42] & V2_RELAY_OPEN_BIT == 0
         if self.has_booster:
             state.update({
                 "output_voltage": struct.unpack(">I", raw[29:33])[0] / 10000,
