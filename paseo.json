@@ -1,0 +1,10 @@
+{
+  "scripts": {
+    "test": {
+      "command": "python3 -m pytest -q"
+    },
+    "test-shell": {
+      "command": "bash librecoach/tests/test_orchestrator_state.sh && bash librecoach/tests/test_preserved_options.sh"
+    }
+  }
+}
