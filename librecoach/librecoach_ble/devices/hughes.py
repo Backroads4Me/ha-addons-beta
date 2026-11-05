@@ -86,6 +86,16 @@ REPORTED_DECIMALS = 4
 # Error code the Watchdog reports for a lost neutral on either line.
 NEUTRAL_FAULT_CODE = 8
 
+# Bounds for the second 34-byte block of a 68-byte Gen2 frame. A 50A unit
+# reports out-of-range garbage in the L2 block during a voltage sag; such a
+# block is noise and must be treated as absent rather than as telemetry.
+# Lower bounds are zero and omitted because the fields unpack unsigned.
+L2_VOLTAGE_MIN = 90.0
+L2_VOLTAGE_MAX = 145.0
+L2_CURRENT_MAX = 80.0
+L2_POWER_MAX = 20000.0
+L2_ENERGY_MAX = 10_000_000.0
+
 # V1 hardware revision, from name[15:17]. E2 predates the error-code byte and
 # uses inverted line markers; E3/E4 share the current behaviour.
 V1_LEGACY_HW = "E2"
@@ -133,6 +143,13 @@ class HughesHandler(BleDeviceHandler):
         self._pending_ack_command = None
         self._line_1 = None
         self._line_2 = None
+        # Second-line (50A) latch: set by a 68-byte V2 payload or an observed
+        # V1 line-2 frame and never cleared, so the latest packet cannot
+        # redefine what the device is.
+        self._dual_line = False
+        # Last accepted Line 2 energy, kept across packets that lack valid
+        # L2 data so the cumulative total never collapses to L1 alone.
+        self._line_2_energy = None
         self._error_history = []
         self._last_published_state = None
         self._last_publish_time = 0.0
@@ -154,6 +171,9 @@ class HughesHandler(BleDeviceHandler):
     async def authenticate(self, client) -> bool:
         """Subscribe to the device's push stream and wait for initial telemetry."""
         self._initial_data.clear()
+        # The handler outlives its connections; a partial frame left by the
+        # dropped session must not splice with post-reconnect bytes.
+        self._buffer.clear()
         characteristic = V1_TX_UUID if self.protocol == "V1" else V2_CHAR_UUID
         callback = self._on_v1_notification if self.protocol == "V1" else self._on_v2_notification
         await client.start_notify(characteristic, callback)
@@ -213,6 +233,13 @@ class HughesHandler(BleDeviceHandler):
 
         if action == "backlight":
             return self._update_cached_state(backlight=level) or True
+        if action in ("reset", "reset_energy", "energy_reset"):
+            # The device zeroes its counters on reset. Drop the held L2
+            # energy and withhold the cached total until the device reports
+            # a post-reset L2 counter, so a pre-reset value cannot keep the
+            # total inflated.
+            self._line_2_energy = None
+            return self._update_cached_state(energy_kwh=None) or True
         if action in ("clear_error_history", "delete_errors"):
             self._error_history = []
             return self._update_cached_state(
@@ -390,6 +417,8 @@ class HughesHandler(BleDeviceHandler):
         }
         if self._v1_line_number(raw[37:40]) == 2:
             self._line_2 = line
+            self._dual_line = True
+            self._line_2_energy = energy
         else:
             self._line_1 = line
         return self._build_state("V1")
@@ -411,7 +440,23 @@ class HughesHandler(BleDeviceHandler):
         if payload_length not in (34, 68) or len(raw) != payload_length + 11:
             return {}
         self._line_1 = self._parse_v2_line(raw, 9)
-        self._line_2 = self._parse_v2_line(raw, 43) if payload_length == 68 else None
+        self._line_2 = None
+        if payload_length == 68:
+            # A 68-byte payload is structurally a second line whether or not
+            # its block reads validly: latching before validation keeps a 50A
+            # unit with its L2 breaker off from being classified single-line.
+            self._dual_line = True
+            line_2 = self._parse_v2_line(raw, 43)
+            if self._l2_block_is_valid(line_2):
+                self._line_2 = line_2
+                self._line_2_energy = line_2["energy"]
+            else:
+                _LOGGER.debug(
+                    "Gen2 dual-block L2 out of range (V=%.2f I=%.2f P=%.1f "
+                    "E=%.2f); treating Line 2 as absent",
+                    line_2["voltage"], line_2["current"], line_2["power"],
+                    line_2["energy"],
+                )
         state = self._build_state("V2")
         state.update({
             "backlight": raw[33],
@@ -454,14 +499,41 @@ class HughesHandler(BleDeviceHandler):
             "neutral_monitoring": raw[offset + 25] == 0,
         }
 
+    @staticmethod
+    def _l2_block_is_valid(line: dict) -> bool:
+        """Accept the second block of a 68-byte frame only within physical bounds."""
+        return (
+            L2_VOLTAGE_MIN <= line["voltage"] <= L2_VOLTAGE_MAX
+            and line["current"] <= L2_CURRENT_MAX
+            and line["power"] <= L2_POWER_MAX
+            and line["energy"] <= L2_ENERGY_MAX
+        )
+
     def _build_state(self, protocol: str) -> dict:
         line_1 = self._line_1 or {}
         line_2 = self._line_2 or {}
         energy_l1 = line_1.get("energy")
         energy_l2 = line_2.get("energy")
-        energy = energy_l1
-        if energy is not None and energy_l2 is not None:
-            energy = round(energy + energy_l2, REPORTED_DECIMALS)
+        # Not every packet carries usable L2 data: V1 sends the lines
+        # separately, and a 50A V2 packet's L2 block can read out of range
+        # during a voltage sag. The total uses the last known L2 energy and
+        # is withheld until L2 is known; publishing L1 alone would make Home
+        # Assistant record a meter reset and count the whole total again on
+        # recovery.
+        if self._dual_line:
+            if energy_l1 is None or self._line_2_energy is None:
+                energy = None
+            else:
+                energy = round(energy_l1 + self._line_2_energy, REPORTED_DECIMALS)
+        elif self._v1_dual_line and self._line_2_energy is None:
+            # The V1 advertised name already proves a second line. Until an
+            # L2 counter arrives (right after a restart or rediscovery, the
+            # L1-only frame comes first), publishing the L1-only total would
+            # be recorded downstream as a meter reset against the entity
+            # that previously held L1 + L2.
+            energy = None
+        else:
+            energy = energy_l1
         error_l1 = line_1.get("error_code")
         error_l2 = line_2.get("error_code")
         available_errors = [
@@ -478,7 +550,7 @@ class HughesHandler(BleDeviceHandler):
         state = {
             "device_name": self.device_name,
             "protocol": protocol,
-            "is_50a": bool(self._line_2),
+            "is_50a": self._dual_line,
             "voltage_l1": line_1.get("voltage"),
             "current_l1": line_1.get("current"),
             "power_l1": line_1.get("power"),
@@ -496,9 +568,16 @@ class HughesHandler(BleDeviceHandler):
             "error_description_l2": self._error_description(error_l2),
             "power_factor_l2": line_2.get("power_factor"),
             "energy_kwh": energy,
+            # A dual-line unit with a rejected L2 block has unknown L2 power;
+            # an L1-only sum there would silently under-report the combined
+            # total, so it is withheld instead.
             "combined_power": (
-                round(line_1.get("power", 0) + line_2.get("power", 0), REPORTED_DECIMALS)
-                if line_1 else None
+                round(
+                    line_1["power"] + (line_2["power"] if line_2 else 0.0),
+                    REPORTED_DECIMALS,
+                )
+                if line_1 and not (self._dual_line and not line_2)
+                else None
             ),
             "error_code": active_error,
             "error_description": self._error_description(active_error),
