@@ -5,6 +5,7 @@
 - The Location sensors recover on their own after Home Assistant restarts, instead of staying unavailable until the coach moves or the app restarts
 - The Location sensors keep their last known city, state, timezone and elevation while the location source is unavailable
 - The Hughes Shore Power Relay switch shows when the relay has been switched off on 50A Gen 2 Watchdogs. It does not show the relay open during the Watchdog's startup delay.
+- Configuration exports, dashboard prompts, CAN recordings and the import page open behind your Home Assistant login. LibreCoach keeps no files in the public `www` folder and removes the ones it left there, which clears Spook's warning about files reachable without authentication. A download link works for an hour after its notification appears, and exports are deleted after a day.
 
 🐛 Fixes
 
