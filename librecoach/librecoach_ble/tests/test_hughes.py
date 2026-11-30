@@ -660,6 +660,52 @@ def test_authentication_discards_frames_left_by_the_dropped_session():
     assert handler._buffer == b""
 
 
+def test_v2_header_split_across_notifications_still_decodes():
+    handler = HughesHandler("AA:BB", {"_device_name": "WD_V5_123"})
+    frame = v2_frame(v2_block(119.8, 4.2, 503.2, 8.1))
+
+    for cut in range(1, len(V2_HEADER)):
+        handler._latest_state = None
+        handler._on_v2_notification(None, b"\x00\x11" + frame[:cut])
+        assert handler._latest_state is None
+        handler._on_v2_notification(None, frame[cut:])
+        assert handler._latest_state["voltage_l1"] == 119.8
+        assert handler._buffer == b""
+
+
+def test_v2_headerless_noise_keeps_only_a_possible_header_prefix():
+    handler = HughesHandler("AA:BB", {"_device_name": "WD_V5_123"})
+
+    handler._on_v2_notification(None, b"\x00" * 40)
+
+    assert len(handler._buffer) == len(V2_HEADER) - 1
+
+
+def test_v1_reconnect_does_not_republish_line_two_from_the_dropped_session():
+    handler = HughesHandler("AA:BB", {"_device_name": "PMD123"})
+    handler._on_v1_notification(None, v1_frame(1, energy=100.0))
+    handler._on_v1_notification(None, v1_frame(2, voltage=118.0, energy=50.0))
+    assert handler._latest_state["voltage_l2"] == 118.0
+
+    class Client:
+        async def start_notify(self, characteristic, callback):
+            # The first frame after reconnecting carries Line 1 only.
+            callback(None, v1_frame(1, voltage=122.0, energy=100.5))
+
+    assert run(handler.authenticate(Client())) is True
+    state = handler._latest_state
+    assert state["voltage_l1"] == 122.0
+    assert state["voltage_l2"] is None
+    assert state["combined_power"] is None
+    # The dual-line latch and held L2 energy keep the total from dipping.
+    assert state["is_50a"] is True
+    assert state["energy_kwh"] == 150.5
+
+    handler._on_v1_notification(None, v1_frame(2, voltage=119.0, energy=50.2))
+    assert handler._latest_state["voltage_l2"] == 119.0
+    assert handler._latest_state["energy_kwh"] == 150.7
+
+
 def test_hughes_change_aware_publishing_uses_deadbands_and_heartbeat():
     handler = HughesHandler("AA:BB", {"_device_name": "WD_V5_123"})
     state = handler.parse_status(v2_frame(v2_block(120.0, 10.0, 1200.0, 10.0)))

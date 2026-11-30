@@ -174,6 +174,12 @@ class HughesHandler(BleDeviceHandler):
         # The handler outlives its connections; a partial frame left by the
         # dropped session must not splice with post-reconnect bytes.
         self._buffer.clear()
+        # Line readings from the dropped session are not live. V1 sends each
+        # line in its own frame, so a retained L2 would be republished beside
+        # the first fresh L1. The dual-line latch and held L2 energy survive
+        # so the cumulative energy total cannot dip to L1 alone.
+        self._line_1 = None
+        self._line_2 = None
         characteristic = V1_TX_UUID if self.protocol == "V1" else V2_CHAR_UUID
         callback = self._on_v1_notification if self.protocol == "V1" else self._on_v2_notification
         await client.start_notify(characteristic, callback)
@@ -340,7 +346,9 @@ class HughesHandler(BleDeviceHandler):
         while True:
             start = self._buffer.find(V2_HEADER)
             if start < 0:
-                self._buffer.clear()
+                # Keep the bytes that could begin a header split across
+                # notifications; the rest cannot start a frame.
+                del self._buffer[:-(len(V2_HEADER) - 1)]
                 return
             if start:
                 del self._buffer[:start]
