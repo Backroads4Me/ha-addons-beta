@@ -11,6 +11,11 @@
 
 - LibreCoach starts after a Home Assistant host reboot instead of aborting when the Supervisor is not ready to start Node-RED yet
 - The startup log no longer prints a bashio deprecation warning
+- Hughes Gen 2 Watchdogs no longer show impossible Line 2 voltage, current or power from a corrupted reading. Line 2 shows unknown until a valid reading arrives.
+- The Hughes cumulative energy total no longer dips when Line 2 data is missing, which Home Assistant recorded as a meter reset
+- A Hughes Power Watchdog no longer drops a reading that arrives split across two Bluetooth packets, and no longer shows Line 2 readings left over from before a reconnect
+- Choosing Auto as the fan setting for a Micro-Air zone in Furnace or Gas Heat mode no longer snaps back to the previous setting
+- CAN recording exports give the recording start time in the coach's own time zone instead of US Eastern time
 
 ### 1.7.3 (Oct 8, 2026)
 
