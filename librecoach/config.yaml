@@ -23,7 +23,9 @@ devices:
 uart: true
 map:
   - share:rw
-  - config:rw
+  - type: homeassistant_config
+    read_only: false
+    path: /config
 options:
   victron_enabled: false
   hughes_enabled: false

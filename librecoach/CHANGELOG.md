@@ -4,6 +4,7 @@
 
 - The LibreCoach BLE integration no longer triggers Home Assistant's "Deprecated use of the Supervisor API token" repair. It checks whether the LibreCoach app is still installed through Home Assistant's Supervisor connection, which keeps working after Home Assistant 2027.6.0.
 - Home Assistant no longer logs "Failed to load services.yaml for integration: librecoach_ble" at startup
+- The Supervisor no longer warns that LibreCoach uses the deprecated `config` map option, and the app's startup log no longer prints an s6-overlay user bundle deprecation warning
 
 ### 1.7.4 (Dec 2, 2026)
 
