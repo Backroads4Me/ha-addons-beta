@@ -51,6 +51,33 @@ aiohttp.ClientTimeout = _ClientTimeout
 sys.modules["aiohttp"] = aiohttp
 
 
+# --- fake aiohasupervisor: the exception hierarchy the add-on monitor catches ---
+aiohasupervisor = types.ModuleType("aiohasupervisor")
+
+
+class SupervisorError(Exception):
+    pass
+
+
+class SupervisorBadRequestError(SupervisorError):
+    pass
+
+
+class SupervisorNotFoundError(SupervisorError):
+    pass
+
+
+class SupervisorConnectionError(SupervisorError, ConnectionError):
+    pass
+
+
+aiohasupervisor.SupervisorError = SupervisorError
+aiohasupervisor.SupervisorBadRequestError = SupervisorBadRequestError
+aiohasupervisor.SupervisorNotFoundError = SupervisorNotFoundError
+aiohasupervisor.SupervisorConnectionError = SupervisorConnectionError
+sys.modules["aiohasupervisor"] = aiohasupervisor
+
+
 # --- fake homeassistant (as a package so submodules resolve) ---
 ha = types.ModuleType("homeassistant")
 ha.__path__ = []  # mark as package
@@ -148,12 +175,18 @@ ha_bt.BluetoothCallbackMatcher = BluetoothCallbackMatcher
 ha_bt.BluetoothChange = _BluetoothChange
 ha_bt.BluetoothServiceInfoBleak = BluetoothServiceInfoBleak
 
+# hassio: tests install their own Supervisor client fake through SUPERVISOR_CLIENT
+ha_hassio = types.ModuleType("homeassistant.components.hassio")
+SUPERVISOR_CLIENT = {"client": None}
+ha_hassio.get_supervisor_client = lambda hass: SUPERVISOR_CLIENT["client"]
+
 # attribute wiring so `from homeassistant.components import mqtt` works
 ha.components = ha_components
 ha.core = ha_core
 ha.helpers = ha_helpers
 ha_components.mqtt = ha_mqtt
 ha_components.bluetooth = ha_bt
+ha_components.hassio = ha_hassio
 ha_helpers.aiohttp_client = ha_helpers_aiohttp
 ha_helpers.typing = ha_helpers_typing
 
@@ -165,6 +198,7 @@ sys.modules["homeassistant.helpers.aiohttp_client"] = ha_helpers_aiohttp
 sys.modules["homeassistant.helpers.typing"] = ha_helpers_typing
 sys.modules["homeassistant.components.mqtt"] = ha_mqtt
 sys.modules["homeassistant.components.bluetooth"] = ha_bt
+sys.modules["homeassistant.components.hassio"] = ha_hassio
 
 
 def reset_recorders():
