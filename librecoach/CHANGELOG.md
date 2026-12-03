@@ -1,3 +1,9 @@
+### 1.7.5
+
+🐛 Fixes
+
+- The LibreCoach BLE integration no longer triggers Home Assistant's "Deprecated use of the Supervisor API token" repair. It checks whether the LibreCoach app is still installed through Home Assistant's Supervisor connection, which keeps working after Home Assistant 2027.6.0.
+
 ### 1.7.4 (Dec 2, 2026)
 
 🛠️ Improvements
