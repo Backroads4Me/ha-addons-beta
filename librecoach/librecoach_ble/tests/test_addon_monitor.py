@@ -3,7 +3,12 @@
 The monitor asks the Supervisor through Home Assistant's Supervisor client.
 Cleanup may run only after every attempt confirms absence with a healthy
 Supervisor; any error or implausible answer leaves the integration in place.
+
+The monitor turns every exception into an inconclusive attempt, so each test
+also checks which errors were logged. A fake that drifts from the code under
+test then fails the test instead of passing as "inconclusive".
 """
+import logging
 import asyncio
 from types import SimpleNamespace
 
@@ -47,8 +52,10 @@ def _client(*, ping=None, store=None, installed=None, listing=None):
 
 
 @pytest.fixture
-def run_monitor(monkeypatch):
+def run_monitor(monkeypatch, caplog):
+    """Run the monitor against a fake client; return (cleanups, logged error types)."""
     cleanups = []
+    caplog.set_level(logging.WARNING, logger="librecoach_ble")
 
     async def _no_sleep(_seconds):
         return None
@@ -67,54 +74,66 @@ def run_monitor(monkeypatch):
             )
         finally:
             conftest.SUPERVISOR_CLIENT["client"] = None
-        return cleanups
+        errors = [
+            record.args[2]
+            for record in caplog.records
+            if record.msg.startswith("Double-Lock check error")
+        ]
+        empty_lists = sum(
+            "empty add-on list" in record.getMessage() for record in caplog.records
+        )
+        return cleanups, errors, empty_lists
 
     return _run
 
 
 def test_installed_in_store_record_is_present(run_monitor):
     client = _client(store=SimpleNamespace(installed=True), listing=[OTHER])
-    assert run_monitor(client) == []
+    assert run_monitor(client) == ([], [], 0)
 
 
 def test_listed_as_installed_is_present(run_monitor):
     client = _client(store=SimpleNamespace(installed=False), listing=[OTHER, SELF])
-    assert run_monitor(client) == []
+    assert run_monitor(client) == ([], [], 0)
 
 
 def test_detached_installed_addon_is_present(run_monitor):
     """An add-on whose repository was removed is missing from the store but still installed."""
     client = _client(store=SupervisorNotFoundError, installed=SimpleNamespace(), listing=[OTHER])
-    assert run_monitor(client) == []
+    assert run_monitor(client) == ([], [], 0)
 
 
 def test_not_installed_in_store_and_not_listed_cleans_up(run_monitor):
     client = _client(store=SimpleNamespace(installed=False), listing=[OTHER])
-    assert run_monitor(client) == [SLUG]
+    assert run_monitor(client) == ([SLUG], [], 0)
 
 
 @pytest.mark.parametrize("not_installed", [SupervisorNotFoundError, SupervisorBadRequestError])
 def test_unknown_to_store_and_not_installed_cleans_up(run_monitor, not_installed):
     """The Supervisor answers an uninstalled add-on's info with 404 or 400, by version."""
     client = _client(store=SupervisorNotFoundError, installed=not_installed, listing=[OTHER])
-    assert run_monitor(client) == [SLUG]
+    assert run_monitor(client) == ([SLUG], [], 0)
 
 
 @pytest.mark.parametrize(
-    "overrides",
+    "overrides, logged_error",
     [
-        {"ping": SupervisorConnectionError},
-        {"store": SupervisorError},
-        {"store": SupervisorNotFoundError, "installed": SupervisorError},
-        {"listing": SupervisorError},
-        {"listing": []},
+        ({"ping": SupervisorConnectionError}, "SupervisorConnectionError"),
+        ({"store": SupervisorError}, "SupervisorError"),
+        ({"store": SupervisorNotFoundError, "installed": SupervisorError}, "SupervisorError"),
+        ({"listing": SupervisorError}, "SupervisorError"),
     ],
-    ids=["ping-fails", "store-error", "installed-info-error", "list-error", "empty-list"],
+    ids=["ping-fails", "store-error", "installed-info-error", "list-error"],
 )
-def test_inconclusive_answers_never_clean_up(run_monitor, overrides):
+def test_supervisor_errors_never_clean_up(run_monitor, overrides, logged_error):
     answers = {"store": SimpleNamespace(installed=False), "listing": [OTHER]}
     answers.update(overrides)
-    assert run_monitor(_client(**answers)) == []
+    assert run_monitor(_client(**answers)) == ([], [logged_error] * 3, 0)
+
+
+def test_empty_addon_list_never_cleans_up(run_monitor):
+    client = _client(store=SimpleNamespace(installed=False), listing=[])
+    assert run_monitor(client) == ([], [], 3)
 
 
 def test_one_inconclusive_attempt_blocks_cleanup(run_monitor):
@@ -125,4 +144,4 @@ def test_one_inconclusive_attempt_blocks_cleanup(run_monitor):
         store=SimpleNamespace(installed=False),
         listing=[OTHER],
     )
-    assert run_monitor(client) == []
+    assert run_monitor(client) == ([], ["SupervisorConnectionError"], 0)

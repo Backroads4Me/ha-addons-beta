@@ -178,7 +178,16 @@ ha_bt.BluetoothServiceInfoBleak = BluetoothServiceInfoBleak
 # hassio: tests install their own Supervisor client fake through SUPERVISOR_CLIENT
 ha_hassio = types.ModuleType("homeassistant.components.hassio")
 SUPERVISOR_CLIENT = {"client": None}
-ha_hassio.get_supervisor_client = lambda hass: SUPERVISOR_CLIENT["client"]
+
+
+def _get_supervisor_client(hass):
+    client = SUPERVISOR_CLIENT["client"]
+    if client is None:
+        raise AssertionError("test did not install a Supervisor client fake")
+    return client
+
+
+ha_hassio.get_supervisor_client = _get_supervisor_client
 
 # attribute wiring so `from homeassistant.components import mqtt` works
 ha.components = ha_components
