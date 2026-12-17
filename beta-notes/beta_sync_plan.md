@@ -208,7 +208,7 @@ asking for release review.
 ## Preparing the community announcement post
 
 Each release is announced in the LibreCoach Facebook and Discord groups. The post text
-lives in `/home/ted/src/librecoach/releases/<version-with-dashes>.md` (e.g. `1-5-2.md`
+lives in Ted's private notes, in the LibreCoach `releases/` folder as `<version-with-dashes>.md` (e.g. `1-5-2.md`
 for `1.5.2`) — one file per release, plain text ready to paste into both groups. Write it
 from the finished CHANGELOG entry, after the changelog is complete and before asking for
 release approval. The complete post must stay under Discord's 2,000-character limit,
