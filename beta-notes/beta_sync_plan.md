@@ -7,9 +7,9 @@ shared addon source **up** into the prod `ha-addons` repo for release.
 > Earlier cycles synced prod → beta (Model A). That is retired. Do **not** author the
 > add-on in prod anymore — prod's `librecoach/` is a downstream mirror of beta's.
 
-**Current production baseline: `1.7.5` (2026-12-03).** Production carries Node-RED ref
-`d815f2c72c721b6cded3e98abf52f48c44fc8b96`. Prod sets its own `version:` and `image:`
-(beta is `…-librecoach-beta`); bump prod's version above `1.7.5` for the next release.
+**Current production baseline: `1.7.6` (2026-12-20).** Production carries Node-RED ref
+`c033fd097370738a85c96433f3175f5b2f17b178`. Prod sets its own `version:` and `image:`
+(beta is `…-librecoach-beta`); bump prod's version above `1.7.6` for the next release.
 
 ## Roles
 
@@ -250,8 +250,8 @@ Both repos (`ha-addons-beta` and `ha-addons`) use LibreCoach-scoped release tags
       `librecoach/node-red.ref` updated to that commit (see CRITICAL)
 - [ ] `CHANGELOG.md` updated from both the add-on diff and the full Node-RED
       `OLD_NR_REF..NEW_NR_REF` range
-- [ ] Community announcement post drafted at
-      `/home/ted/src/librecoach/releases/<version-with-dashes>.md` and verified to be under
+- [ ] Community announcement post drafted in Ted's private notes, in the LibreCoach
+      `releases/` folder as `<version-with-dashes>.md`, and verified to be under
       Discord's 2,000-character limit
 - [ ] Prod checked out on `main`
 - [ ] `mirror.sh --apply` run; prod `git status` shows only intended changes
