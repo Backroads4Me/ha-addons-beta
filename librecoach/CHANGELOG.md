@@ -1,3 +1,14 @@
+### 1.7.7 (Unreleased)
+
+🛠️ Improvements
+
+- Node-RED's Home Assistant nodes are updated to 0.89.1
+
+🐛 Fixes
+
+- Exporting and importing a configuration no longer repeats the device name in entity names on Home Assistant 2026.11 and newer
+- The AI dashboard prompt includes switches you renamed on Home Assistant 2026.11 and newer
+
 ### 1.7.6 (Dec 20, 2026)
 
 🛠️ Improvements
