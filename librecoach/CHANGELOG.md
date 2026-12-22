@@ -1,8 +1,9 @@
-### 1.7.7 (Unreleased)
+### 1.7.7 (Dec 22, 2026)
 
 ⚠️ Check your automations
 
 - Lights, shades, locks, water, battery and climate entities no longer belong to group devices such as "Switches" or "Water", so names no longer start with the group name. Automations and scripts that use one of those devices stop working until you choose the entity instead. LibreCoach shows a notification with the steps.
+- If "Preserve Node-RED Flow Customizations" is turned on, LibreCoach keeps your current flows, so the naming and automation changes in this release do not apply
 
 🛠️ Improvements
 
