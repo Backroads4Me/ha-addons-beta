@@ -292,10 +292,14 @@ class MicroAirHandler(BleDeviceHandler):
                 current_mode = "dry" if zone_mode == "dry" else "cool"
             elif active_state & 4:
                 current_mode = "heat"
-            elif active_state & 1 and zone_mode in ("fan_only", "dry"):
+            elif zone_mode == "fan_only" and zone_status["fan_mode_num"]:
+                # The thermostat leaves the cycle flag clear while only the fan
+                # runs, so the fan speed setting is the only evidence.
+                current_mode = "fan_only"
+            elif active_state & 1 and zone_mode == "dry":
                 # Bit 0 is an active cycle. In the other modes it does not mean
                 # that the zone is cooling or heating.
-                current_mode = zone_mode
+                current_mode = "dry"
             else:
                 current_mode = "off"
             zone_status["current_mode"] = current_mode
