@@ -1,3 +1,11 @@
+### 1.7.8 (Unreleased)
+
+🐛 Fixes
+
+- Turning off one Micro-Air zone no longer powers on a thermostat system that was off, which could start the other zones again
+- Micro-Air zones show as off in Home Assistant when the system is powered off at the thermostat
+- Micro-Air zones show "drying" only in dry mode, "fan" while only the fan runs, and "off" instead of "idle" when the zone is off
+
 ### 1.7.7 (Dec 22, 2026)
 
 ⚠️ Check your automations
