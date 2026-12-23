@@ -5,6 +5,8 @@ These run against fakes for Home Assistant and bleak (see conftest.py).
 import asyncio
 import json
 
+import pytest
+
 import conftest  # registers fakes; exposes recorders
 
 from librecoach_ble.bridge import BleBridgeManager
@@ -150,6 +152,56 @@ def test_microair_omits_unavailable_outdoor_temperature():
 
     assert "outdoorTemperature" not in parsed["zones"][0]
     assert parsed["zones"][0]["facePlateTemperature"] == 68
+
+
+@pytest.mark.parametrize(
+    ("mode_num", "flags", "current_mode"),
+    [
+        (2, 0, "off"),
+        (2, 1, "off"),
+        (2, 3, "cool"),
+        (4, 1, "off"),
+        (4, 5, "heat"),
+        # Electric heat override (8), lockout (16) and auto heat (32) bits
+        (4, 13, "heat"),
+        (11, 1, "off"),
+        (11, 3, "cool"),
+        (11, 16, "off"),
+        (11, 37, "heat"),
+        (6, 0, "off"),
+        (6, 1, "dry"),
+        (6, 3, "dry"),
+        (1, 0, "fan_only"),
+        (1, 1, "fan_only"),
+    ],
+)
+def test_microair_current_mode_from_status_flags(mode_num, flags, current_mode):
+    handler = MicroAirHandler("aa:bb", {})
+
+    parsed = handler.parse_status({
+        "PRM": [0, 8, 60],
+        "Z_sts": {
+            "0": [68, 72, 76, 68, 72, 45, 2, 128, 128, 128,
+                  mode_num, 128, 77, 255, 0, flags],
+        },
+    })
+
+    assert parsed["zones"][0]["current_mode"] == current_mode
+
+
+@pytest.mark.parametrize("flags", [0, 1])
+def test_microair_fan_only_with_fan_off_is_not_running(flags):
+    handler = MicroAirHandler("aa:bb", {})
+
+    parsed = handler.parse_status({
+        "PRM": [0, 8, 60],
+        "Z_sts": {
+            "0": [68, 72, 76, 68, 72, 45, 0, 128, 128, 128,
+                  1, 128, 77, 255, 0, flags],
+        },
+    })
+
+    assert parsed["zones"][0]["current_mode"] == "off"
 
 
 def test_b2_fake_nonzoned_handler_can_publish():
