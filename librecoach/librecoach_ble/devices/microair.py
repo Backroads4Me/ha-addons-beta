@@ -286,17 +286,16 @@ class MicroAirHandler(BleDeviceHandler):
             )
 
             active_state = zone_status.get("active_state_num", 0)
+            zone_mode = zone_status["mode"]
             if active_state & 2:
-                current_mode = "cool"
+                # Drying runs the compressor, so it also sets the cooling bit.
+                current_mode = "dry" if zone_mode == "dry" else "cool"
             elif active_state & 4:
                 current_mode = "heat"
-            elif active_state & 1:
-                if zone_status["mode"] == "fan_only":
-                    current_mode = "fan_only"
-                else:
-                    current_mode = "dry"
-            elif active_state & 32:
-                current_mode = "off"
+            elif active_state & 1 and zone_mode in ("fan_only", "dry"):
+                # Bit 0 is an active cycle. In the other modes it does not mean
+                # that the zone is cooling or heating.
+                current_mode = zone_mode
             else:
                 current_mode = "off"
             zone_status["current_mode"] = current_mode
