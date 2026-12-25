@@ -1,11 +1,25 @@
 ### 1.7.8 (Unreleased)
 
+⚠️ Check your automations
+
+- Turning on a Micro-Air zone with `climate.turn_on` returns it to the mode it last ran in, instead of always starting heat. A zone that LibreCoach has not seen running stays off until you choose a mode once.
+
+🛠️ Improvements
+
+- Each Micro-Air zone has a fault sensor that turns on for problems such as no AC power, a detected freeze or a failed sensor
+- Victron power readings update at most every five seconds, so Home Assistant records fewer states. A jump of 200 W or more still shows at once.
+
 🐛 Fixes
 
 - Turning off one Micro-Air zone no longer powers on a thermostat system that was off, which could start the other zones again
 - Micro-Air zones show as off in Home Assistant when the system is powered off at the thermostat
 - Micro-Air zones show "drying" only in dry mode, "fan" while only the fan runs, and "off" instead of "idle" when the zone is off
+- Auto mode on a Micro-Air zone uses the heat source you chose, instead of always using the furnace. If that heat source has no auto mode, the zone keeps its current mode.
+- Heat on a Micro-Air zone without a heat pump works the first time, instead of asking for a heat pump
+- Micro-Air zones show their real state again within about a minute when the thermostat does not carry out a command
+- Micro-Air setpoints are sent as whole degrees Fahrenheit, which fixes fractions from Celsius displays and automations
 - Digital inputs from SilverLeaf TM102A and TM102E modules no longer stay unavailable for up to six hours after LibreCoach restarts
+- A new RV-C module is identified without a delay of up to six hours when the CAN connection was down during the first requests
 
 ### 1.7.7 (Dec 22, 2026)
 
