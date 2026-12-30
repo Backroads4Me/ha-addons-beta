@@ -1,4 +1,4 @@
-ARG BUILD_FROM=ghcr.io/home-assistant/aarch64-base:3.24-2026.11.1
+ARG BUILD_FROM=ghcr.io/home-assistant/aarch64-base:3.24-2026.12.0
 
 # --- Build stage: install build-only tools ---
 FROM $BUILD_FROM AS builder
