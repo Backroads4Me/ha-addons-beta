@@ -7,9 +7,9 @@ shared addon source **up** into the prod `ha-addons` repo for release.
 > Earlier cycles synced prod → beta (Model A). That is retired. Do **not** author the
 > add-on in prod anymore — prod's `librecoach/` is a downstream mirror of beta's.
 
-**Current production baseline: `1.7.6` (2026-12-20).** Production carries Node-RED ref
-`c033fd097370738a85c96433f3175f5b2f17b178`. Prod sets its own `version:` and `image:`
-(beta is `…-librecoach-beta`); bump prod's version above `1.7.6` for the next release.
+**Current production baseline: `1.7.7` (2026-12-22).** Production carries Node-RED ref
+`5f1994eec430dc1baf69fae4c0ecda07826edb5a`. Prod sets its own `version:` and `image:`
+(beta is `…-librecoach-beta`); bump prod's version above `1.7.7` for the next release.
 
 ## Roles
 
